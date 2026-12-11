@@ -1,0 +1,14 @@
+[server]
+address = "127.0.0.1"
+headless = true
+maxUploadSize = 5
+enableXsrfProtection = true
+[browser]
+gatherUsageStats = false
+[theme]
+base = "light"
+primaryColor = "#5268bd"
+backgroundColor = "#f5f6fc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#29334e"
+font = "sans serif"
