@@ -9,6 +9,10 @@ describe("local speech routing", () => {
       classifySpeech("Hey Jarvis, open calculator", "wake", false),
     ).toEqual({ type: "message", text: "open calculator" });
   });
+  it("ignores empty recognition and preserves a bare wake for acknowledgment", () => {
+    expect(classifySpeech("", "conversation", false).type).toBe("ignore");
+    expect(classifySpeech("Hey Jarvis.", "wake", false)).toEqual({type: "message", text: ""});
+  });
   it("permits follow-ups and strips a wake phrase", () => {
     expect(classifySpeech("explain that", "conversation", false)).toEqual({
       type: "message",

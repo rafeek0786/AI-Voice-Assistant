@@ -116,6 +116,12 @@ class SpeechPool:
         with self.meta_lock:
             p=self.process
             return {'warm':bool(self.warm and p is not None and p.poll() is None),'preloading':self.preloading,'idle_seconds':IDLE_SECONDS}
+    def release_if_idle(self):
+        if not self.lock.acquire(False):return False
+        try:
+            self._stop()
+            return True
+        finally:self.lock.release()
     def shutdown(self):
         with self.lock:self._stop()
 
@@ -125,3 +131,5 @@ def preload(directory):return _POOL.preload(directory)
 def status():return _POOL.status()
 def shutdown():_POOL.shutdown()
 atexit.register(shutdown)
+
+def release_if_idle():return _POOL.release_if_idle()

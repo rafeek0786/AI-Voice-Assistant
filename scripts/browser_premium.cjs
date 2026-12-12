@@ -13,7 +13,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=r
   const initialResponse=page.waitForResponse(r=>r.url().endsWith('/api/state')&&r.request().method()==='GET');await page.goto('http://127.0.0.1:8605');await page.getByRole('heading',{name:/Intelligence/}).waitFor();await page.waitForFunction(()=>!document.querySelector('button[aria-label="Send command"]')?.disabled||document.querySelector('input#command-input'));
   const first=await (await initialResponse).json();assert.equal(first.messages.length,0);assert.equal(first.pending_actions.length,0);assert(first.system.observed_at);assert(first.system.source);assert.equal(await page.locator('audio').count(),0);
   await page.getByRole('button',{name:'Mute voice',exact:true}).click();await shot('premium-idle-desktop.png');
-  let answer=await command('What is machine learning?');assert.equal(answer.reply.intent,'offline_faq');assert(answer.reply.text.includes('independent data'));
+  let answer=await command('What is machine learning?');assert(['offline_faq','local_llm'].includes(answer.reply.intent));assert(answer.reply.text.length>20);
   answer=await command('calculate (12 + 8) * 3');assert(answer.reply.text.includes('60'));
   answer=await command('How much battery is remaining?');assert.equal(answer.reply.intent,'system');assert(answer.reply.text.includes('Observed'));await shot('premium-conversation-desktop.png');
   answer=await command('restart my laptop');assert.equal(answer.pending_actions.length,1);assert.equal(answer.pending_actions[0].kind,'power');await page.getByRole('button',{name:'Confirm',exact:true}).waitFor();await shot('premium-confirmation-desktop.png');

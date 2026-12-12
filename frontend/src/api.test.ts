@@ -45,4 +45,16 @@ describe("same-origin local service", () => {
       "Offline recognizer is not installed.",
     );
   });
+  it("sends the actual recognition mode with raw WAV data", async () => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ csrf_token: "token", text: "stop jarvis" }) });
+    vi.stubGlobal("fetch", fetcher);
+    const api = await import("./api");
+    const wav = new Blob(["wav"], { type: "audio/wav" });
+    await api.transcribe(wav, "interrupt");
+    expect(fetcher).toHaveBeenLastCalledWith("/api/transcribe", expect.objectContaining({
+      body: wav,
+      headers: expect.objectContaining({ "X-Recognition-Mode": "interrupt", "Content-Type": "audio/wav" }),
+    }));
+  });
+
 });

@@ -4,6 +4,10 @@ from fastapi.testclient import TestClient
 from assistant.api import create_app
 from assistant import actions
 
+def stub_transcript(monkeypatch,text):
+    import assistant.listening
+    monkeypatch.setattr(assistant.listening,'transcribe',lambda raw,mode:dict(text=text,mode=mode,matched=bool(text),label=None))
+
 @pytest.fixture
 def client():
     with TestClient(create_app(),base_url='http://127.0.0.1:8605',client=('127.0.0.1',42000)) as c:yield c
@@ -71,8 +75,8 @@ def test_negation_has_no_pending_action(client,monkeypatch):
     assert result['pending_actions']==[]
 
 def test_no_action_exec_on_transcribe(client,monkeypatch):
-    import assistant.audio
-    monkeypatch.setattr(assistant.audio,'transcribe',lambda data:'shutdown computer')
+    import assistant.listening
+    stub_transcript(monkeypatch,'shutdown computer')
     headers=bootstrap(client)
     result=client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav'})
     assert result.json()['text']=='shutdown computer'
@@ -80,13 +84,13 @@ def test_no_action_exec_on_transcribe(client,monkeypatch):
 
 
 def test_new_message_and_recording_invalidate_old_confirmation(client,monkeypatch):
-    import assistant.audio
+    import assistant.listening
     headers=bootstrap(client)
     identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
     client.post('/api/message',json={'text':'hello'},headers=headers)
     assert client.post('/api/action/confirm',json={'id':identifier},headers=headers).status_code==409
     identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
-    monkeypatch.setattr(assistant.audio,'transcribe',lambda raw:'hello')
+    stub_transcript(monkeypatch,'hello')
     client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav'})
     assert client.post('/api/action/confirm',json={'id':identifier},headers=headers).status_code==409
 
@@ -101,12 +105,12 @@ def test_failure_still_consumes_confirmation(client,monkeypatch):
 
 @pytest.mark.parametrize('word',['confirm','cancel',' Confirm. '])
 def test_exact_spoken_confirmation_preserves_id_without_executing(client,monkeypatch,word):
-    import assistant.audio
+    import assistant.listening
     executed=[]
     monkeypatch.setattr(actions,'execute',lambda action,session:executed.append(action) or 'Confirmed test action')
     headers=bootstrap(client)
     identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
-    monkeypatch.setattr(assistant.audio,'transcribe',lambda raw:word)
+    stub_transcript(monkeypatch,word)
     result=client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav'})
     assert result.status_code==200 and executed==[]
     assert client.get('/api/state').json()['pending_actions'][0]['id']==identifier
@@ -116,33 +120,80 @@ def test_exact_spoken_confirmation_preserves_id_without_executing(client,monkeyp
     assert client.post('/api/action/confirm',json={'id':identifier},headers=headers).status_code==409
 
 def test_failed_recognition_clears_pending_authority(client,monkeypatch):
-    import assistant.audio
+    import assistant.listening
     from assistant.commands import VoiceError
     headers=bootstrap(client)
     identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
-    def failed(raw):raise VoiceError('No intelligible speech')
-    monkeypatch.setattr(assistant.audio,'transcribe',failed)
+    def failed(raw,mode):raise VoiceError('No intelligible speech')
+    monkeypatch.setattr(assistant.listening,'transcribe',failed)
     assert client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav'}).status_code==422
     assert client.post('/api/action/confirm',json={'id':identifier},headers=headers).status_code==409
 
 def test_new_typed_request_supersedes_in_progress_recognition(client,monkeypatch):
-    import assistant.audio
+    import assistant.listening
     headers=bootstrap(client)
     identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
-    def recognition_with_newer_request(raw):
+    def recognition_with_newer_request(raw,mode):
         # Native recognition runs off-loop, allowing a new typed HTTP request.
         newer=client.post('/api/message',json={'text':'hello'},headers=headers)
-        assert newer.status_code==409 # worker busy, but newer request revokes old authority
-        return 'confirm'
-    monkeypatch.setattr(assistant.audio,'transcribe',recognition_with_newer_request)
+        assert newer.status_code==200 # independent recognition permits the new typed request
+        return dict(text='confirm',mode=mode,matched=True,label='confirm')
+    monkeypatch.setattr(assistant.listening,'transcribe',recognition_with_newer_request)
     assert client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav'}).status_code==409
     assert client.post('/api/action/confirm',json={'id':identifier},headers=headers).status_code==409
 
 @pytest.mark.parametrize('text',['please confirm','confirm shutdown','confirm and restart'])
 def test_nonexact_confirmation_words_invalidate_authority(client,monkeypatch,text):
-    import assistant.audio
+    import assistant.listening
     headers=bootstrap(client)
     identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
-    monkeypatch.setattr(assistant.audio,'transcribe',lambda raw:text)
+    stub_transcript(monkeypatch,text)
     assert client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav'}).status_code==200
     assert client.post('/api/action/confirm',json={'id':identifier},headers=headers).status_code==409
+
+
+@pytest.mark.parametrize('mode',['wake','interrupt'])
+@pytest.mark.parametrize('failed',[False,True])
+def test_background_recognition_preserves_pending_and_generation_while_worker_busy(client,monkeypatch,mode,failed):
+    from assistant import api,listening
+    from assistant.commands import VoiceError
+    headers=bootstrap(client)
+    identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
+    session=next(iter(client.app.state.sessions.sessions.values()))
+    generation=session.generation
+    def recognize(raw,recognition_mode):
+        assert recognition_mode==mode
+        if failed:raise VoiceError('No intelligible speech')
+        return dict(text='',mode=mode,matched=False,label=None)
+    monkeypatch.setattr(listening,'transcribe',recognize)
+    assert api.WORKER.acquire(False)
+    try:
+        response=client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav','X-Recognition-Mode':mode})
+    finally:api.WORKER.release()
+    assert response.status_code==(422 if failed else 200)
+    assert session.generation==generation
+    assert identifier in session.pending
+
+
+def test_background_recognition_does_not_discard_inflight_reply(client,monkeypatch):
+    from assistant import intelligence
+    headers=bootstrap(client)
+    stub_transcript(monkeypatch,'')
+    def answer(*args):
+        response=client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav','X-Recognition-Mode':'interrupt'})
+        assert response.status_code==200
+        return dict(text='Completed reply',intent='test')
+    monkeypatch.setattr(intelligence,'answer',answer)
+    response=client.post('/api/message',json={'text':'hello'},headers=headers)
+    assert response.status_code==200
+    assert response.json()['reply']['text']=='Completed reply'
+
+
+def test_recognition_mode_validation_preserves_state(client):
+    headers=bootstrap(client)
+    identifier=client.post('/api/message',json={'text':'timer 2 seconds'},headers=headers).json()['pending_actions'][0]['id']
+    session=next(iter(client.app.state.sessions.sessions.values()))
+    generation=session.generation
+    response=client.post('/api/transcribe',content=b'test',headers={**headers,'Content-Type':'audio/wav','X-Recognition-Mode':'approve'})
+    assert response.status_code==422
+    assert session.generation==generation and identifier in session.pending

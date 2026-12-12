@@ -40,10 +40,9 @@ export function classifySpeech(
     .toLowerCase()
     .trim()
     .replace(/[.!?,]+$/g, "");
-  if (playing)
-    return /^(?:hey )?(?:stop jarvis|jarvis stop|stop speaking)$/.test(clean)
-      ? { type: "stop" }
-      : { type: "ignore" };
+  if (!clean) return { type: "ignore" };
+  if (/^(?:stop jarvis|jarvis stop|hey stop jarvis|hey jarvis stop|stop speaking|stop talking|be quiet|quiet|cancel speech|stop)$/.test(clean)) return {type: "stop"};
+  if (playing) return {type: "ignore"};
   if (/^(?:hey jarvis[, ]*)?(?:go to sleep|sleep jarvis)$/.test(clean))
     return { type: "sleep" };
   if (/^(?:hey jarvis[, ]*)?stop listening$/.test(clean))
@@ -53,7 +52,8 @@ export function classifySpeech(
   if (pendingId && clean === "cancel") return { type: "cancel", id: pendingId };
   const wake = /^(?:hey|hi) jarvis\b[,\s]*/i;
   if (mode === "wake" && !wake.test(text)) return { type: "ignore" };
-  const command = text.replace(wake, "").trim();
+  const command = /^(?:hey|hi) jarvis[.!?,\s]*$/i.test(text.trim())
+    ? "" : text.replace(wake, "").trim();
   return { type: "message", text: command };
 }
 export class Microphone {
@@ -69,12 +69,18 @@ export class Microphone {
   private silence = 0;
   private active = true;
   private delivering = false;
+  private noiseFloor = 0.002;
   constructor(
     private onAudio: (blob: Blob) => Promise<void>,
     private onError: (message: string) => void,
+    private onStopped: () => void = () => {},
   ) {}
   async start() {
     try {
+      // Resume in the permission-button gesture, before the permission promise.
+      this.context = new AudioContext();
+      const resumed = this.context.resume();
+      void resumed.catch(() => {});
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -87,8 +93,14 @@ export class Microphone {
         this.stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      this.context = new AudioContext();
-      await this.context.resume();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([resumed, new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, 500);
+        })]);
+      } finally { clearTimeout(timer); }
+      if (!this.active) return;
+      if (this.context.state !== "running") throw new Error("Browser audio is suspended. Enable the microphone again.");
       this.source = this.context.createMediaStreamSource(this.stream);
       this.analyser = this.context.createAnalyser();
       this.analyser.fftSize = 256;
@@ -105,7 +117,10 @@ export class Microphone {
         let energy = 0;
         for (const x of data) energy += x * x;
         const rms = Math.sqrt(energy / data.length);
-        if (rms > 0.018) {
+        // Track quiet input conservatively; do not let speech raise the noise floor.
+        const threshold = Math.max(0.006, Math.min(0.018, this.noiseFloor * 3));
+        if (rms < threshold) this.noiseFloor = this.noiseFloor * 0.98 + rms * 0.02;
+        if (rms > threshold) {
           this.voiced = true;
           this.silence = 0;
         } else this.silence += data.length;
@@ -174,6 +189,7 @@ export class Microphone {
   }
   stop() {
     this.active = false;
+    this.onStopped();
     if (this.processor) {
       this.processor.onaudioprocess = null;
       this.processor.disconnect();

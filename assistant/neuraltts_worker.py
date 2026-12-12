@@ -9,20 +9,21 @@ MAX_AUDIO=10*1024*1024
 class SpeechEngine:
     def __init__(self):self.engine=None;self.directory=None
     def synthesize(self,request):
-        from .neuraltts import verify_models
+        from .neuraltts import verify_models,selected_model
         text=request['text'];voice=request['voice'];speed=request['speed']
         if not isinstance(text,str) or not 1<=len(text.strip())<=600 or voice not in {'bm_george','bm_lewis'} or isinstance(speed,bool) or not isinstance(speed,(int,float)) or not math.isfinite(speed) or not .75<=speed<=1.3:raise ValueError('Invalid speech request.')
         d=Path(request['directory']).resolve();verify_models(d) # hash verification remains per request, even with a warm engine
+        model_path=selected_model(d);engine_key=(d,model_path.name)
         import numpy as np
         # Third-party runtime output must never corrupt the framed stdout channel.
         with redirect_stdout(sys.stderr):
-            if self.engine is None or self.directory!=d:
+            if self.engine is None or self.directory!=engine_key:
                 import onnxruntime as ort
                 from kokoro_onnx import Kokoro
-                options=ort.SessionOptions();options.intra_op_num_threads=2;options.inter_op_num_threads=1
+                options=ort.SessionOptions();options.intra_op_num_threads=4 if model_path.name=='kokoro-v1.0.onnx' else 2;options.inter_op_num_threads=1
                 options.execution_mode=ort.ExecutionMode.ORT_SEQUENTIAL
-                session=ort.InferenceSession(str(d/'kokoro-v1.0.int8.onnx'),sess_options=options,providers=['CPUExecutionProvider'])
-                self.engine=Kokoro.from_session(session,str(d/'voices-v1.0.bin'));self.directory=d
+                session=ort.InferenceSession(str(model_path),sess_options=options,providers=['CPUExecutionProvider'])
+                self.engine=Kokoro.from_session(session,str(d/'voices-v1.0.bin'));self.directory=engine_key
             samples,rate=self.engine.create(text,voice=voice,speed=speed,lang='en-gb')
         if not isinstance(rate,int) or not 8000<=rate<=48000 or not len(samples) or len(samples)>120*rate or not np.isfinite(samples).all():raise ValueError('Speech duration/sample values outside limit.')
         data=(np.clip(samples,-1,1)*32767).astype('<i2').tobytes();output=BytesIO()

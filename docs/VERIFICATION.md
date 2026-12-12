@@ -1,3 +1,19 @@
+# Final conversational and voice correction — 12 December 2026
+
+- Backend **195 passed** (three upstream deprecation warnings). Frontend **18 passed**; TypeScript and production build passed. Focused memory regressions: **43 passed**. Isolated fixtures were used; no private state reset.
+- Actual pinned Qwen conversation and follow-up inference were exercised locally. The fixed SQL question took 3.416s in the latest fixture run; the model cannot execute or approve actions. A tiny model can make factual errors.
+- Same-checkpoint Kokoro fp32 CPU, British `bm_george`: latest fixture generation 4.382s for 2.250s of audio; actual recognizer returned `hello i am ready to help` in 1.471s. Fixture measurements do not prove microphone or speaker performance.
+- The operator independently confirmed the installed private assets passed verification, actual Qwen inference, offline recognition and **audible British-voice playback**, with voice generation **6.351s**. This is operator-reported; no fixed cold/warm comparison was claimed.
+- Actual generated clips were decoded by the offline recognizer for wake (`hey jarvis`), confirmation (`confirm`) and interruption (`stop jarvis`). `open note pads` was observed for Notepad; only narrow explicit Notepad aliases are accepted. Confirmation still requires the existing pending action and separate authorized endpoint.
+- Model residency reclamation only releases owned idle resources; busy inference is protected. Qwen/speech memory limits and unchanged private ACL validation remain enforced. Verification-only mode never installs assets and runs model phases in separate processes.
+- Production API/browser regression passed at desktop, 390px and 720px: grounded replies, guarded preparation/cancellation, negated actions, settings focus, explicit microphone consent and keyboard skip navigation. No actual protected action executed.
+- Real browser Web Audio regression passed with an explicitly supplied actual generated WAV: 1.2s delayed response fixture, one gesture-unlocked context, nonzero analyser signal, speaking animation and Stop. This tests playback plumbing, not the real speech endpoint or hardware.
+- Physical microphone accuracy and real application/control effects remain operator checks. No power action was executed. No paid API, Ollama installation, model retraining or other project's changes were made.
+
+[Memory measurements and procedure](MEMORY_VERIFICATION.md). Earlier release evidence below is historical and superseded where the new local-model/voice implementation differs.
+
+---
+
 # Premium JARVIS verification — 12 December 2026
 
 ## Executed local regression
@@ -79,3 +95,8 @@ Screenshots use typed demonstration text and never imply voice recognition or au
 - Small explicit FAQ/intent assistant, not an LLM or general knowledge service. Speech is not authentication.
 - At most100session history entries; no persistent database, background listener or LAN deployment.
 - Hosted CI/publication are recorded only after actual observed results and remote commit/blob verification.
+
+
+## Unresolved operator finding
+
+The operator confirmed JARVIS opens and the British-voice sample is audible, but **the microphone wake phrase does not trigger a response**. This remains unresolved and is intentionally deferred at the operator's request. Actual generated-clip keyword tests do not establish real-microphone wake functionality. No further microphone changes were made after this finding; conversational microphone input, verbal action confirmation and real Windows effects must not be reported as physically verified.

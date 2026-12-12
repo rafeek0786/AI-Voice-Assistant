@@ -4,3 +4,6 @@ uvicorn>=0.34,<1
 httpx>=0.28,<1
 psutil>=6,<8
 kokoro-onnx==0.6.1
+
+llama-cpp-python @ https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.19/llama_cpp_python-0.3.19-cp311-cp311-win_amd64.whl#sha256=6ac5093812742a5b7c6836a7507404be6c143b60aa1281644039256abbbfd12a ; sys_platform == "win32" and python_version == "3.11"
+llama-cpp-python==0.3.19 ; sys_platform != "win32"

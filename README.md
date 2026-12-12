@@ -75,9 +75,19 @@ The wake phrase uses bounded local utterance recognition, not a specialized low-
 
 Measured British voice: initial fixed-phrase cold call 15.03s; warm-worker run cold 12.541s / warm 9.376s, 418.57MiB sampled peak. These are separate observed runs, not a universal latency/quality guarantee. It is not real-time streaming. The warm child releases memory after 90 idle seconds; only public common replies use a bounded RAM audio cache. [Measurement details and licenses](docs/VOICE_AND_AI.md).
 
-## Optional local language model
+## Local conversation and memory-aware verification
 
-No Ollama/model was installed or changed during this upgrade. The adapter is disabled by default, accepts only the fixed 127.0.0.1:11434 service and requires 4GiB verified available RAM. This host had 1.64GiB available at preflight, so real LLM inference was not attempted. A later small-model candidate is Qwen2.5 0.5B Q4_K_M, approximately 398MB download; runtime memory is larger. If separately installed with adequate memory, set `$env:JARVIS_OLLAMA_MODEL = 'qwen2.5:0.5b'` before starting. Do not alter INFRIX AI or another application's configuration. Unknown questions remain honestly unsupported when no model is available. [AI boundaries](docs/VOICE_AND_AI.md).
+JARVIS uses the pinned Qwen2.5-0.5B-Instruct Q4_K_M model locally on CPU for general questions and follow-ups. Grounded time, arithmetic and device answers remain separate. Generated answers can be incorrect; the model cannot authorize Windows actions. Kokoro retains the British male `bm_george` voice. No paid service is required and no Ollama installation is needed.
+
+Cold Qwen loading requires at least 1.2 GiB available RAM; speech requires 750 MiB. Under memory pressure, only this application's idle model can be released. Active inference is never interrupted for reclamation and checks are repeated before loading. Models otherwise remain warm for up to 90 idle seconds. If memory is still insufficient, the operation stops with an explicit error.
+
+With the verified assets already installed, stop an old JARVIS terminal with Ctrl+C and run this **machine-specific** command in normal PowerShell. It does not reinstall or download assets:
+
+```powershell
+& "$env:USERPROFILE\Documents\PortfolioRebuild-Private\envs\AI-Voice-Assistant\Scripts\python.exe" scripts/setup_assistant.py --verify-only --play-audio
+```
+
+Verification runs the real conversation model and speech in separate processes, releasing their native allocations between phases. It uses the unchanged private-storage guard, checks model hashes and plays one fixed British-voice sample using the current output device without changing volume. Physical microphone accuracy and whether the sample is audible require local confirmation. Close unused applications if the memory gate refuses; do not disable it.
 
 ## Tests and implementation
 

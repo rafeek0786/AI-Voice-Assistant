@@ -48,9 +48,9 @@ def prepare(text):
     if site:return Action('website',site[1]+'|'+(site[2] or ''),'Open '+site[1]+(' and search for '+site[2] if site[2] else ''))
     if re.search(r'\b(?:and|then|also)\b',c):return None
     c={'restart my laptop':'restart computer','shut down my laptop':'shutdown computer','shutdown my laptop':'shutdown computer','lock my laptop':'lock computer'}.get(c,c)
-    m=re.fullmatch(r'(?:please )?(?:open|launch|start) (?:the )?(calculator|notepad|explorer|chrome|edge|vscode|visual studio code)(?: please)?',c)
+    m=re.fullmatch(r'(?:please )?(?:open|launch|start) (?:the )?(calculator|notepad|note pad|note pads|explorer|chrome|edge|vscode|visual studio code)(?: please)?',c)
     if m:
-        app={'visual studio code':'vscode'}.get(m[1],m[1])
+        app={'visual studio code':'vscode','note pad':'notepad','note pads':'notepad'}.get(m[1],m[1])
         if not installed_apps().get(app):raise VoiceError('This allowlisted app is not installed in a recognized location.')
         return Action('launch',app,'Open '+app)
     m=re.fullmatch(r'close (calculator|notepad|explorer|chrome|edge|vscode)',c)

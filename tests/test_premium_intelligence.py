@@ -66,3 +66,10 @@ def test_close_without_owned_process_never_sends_window_message():
     if actions.os.name=='nt':
         with pytest.raises(VoiceError,match='No live process'):
             actions.execute(actions.Action('close','notepad','Close notepad'),Session())
+
+
+def test_actual_recognizer_notepad_plural_is_only_an_allowlisted_plan(monkeypatch):
+    monkeypatch.setattr(actions,'installed_apps',lambda:{'notepad':'verified-installed-path'})
+    assert actions.prepare('open note pads').target=='notepad'
+    assert actions.prepare('do not open note pads') is None
+    assert actions.prepare('open note pads and restart computer') is None

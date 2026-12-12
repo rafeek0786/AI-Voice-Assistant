@@ -80,13 +80,14 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
     }),
   );
 }
-export async function transcribe(blob: Blob) {
+export type RecognitionMode = "wake" | "command" | "interrupt" | "confirmation";
+export async function transcribe(blob: Blob, mode: RecognitionMode = "command") {
   if (!token) await getState();
   return read<{ text: string }>(
     await fetch("/api/transcribe", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "audio/wav", "X-CSRF-Token": token },
+      headers: { "Content-Type": "audio/wav", "X-CSRF-Token": token, "X-Recognition-Mode": mode },
       body: blob,
     }),
   );

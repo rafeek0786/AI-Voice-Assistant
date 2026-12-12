@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import Core from "./Core";
+import { Playback } from "./playback";
 import type { CoreState } from "./Core";
 import { getState, post, speech, transcribe } from "./api";
 import type { State } from "./api";
@@ -47,6 +48,8 @@ export default function App() {
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [mode, setMode] = useState<CaptureMode>("wake");
   const [sleep, setSleep] = useState(false);
@@ -66,10 +69,7 @@ export default function App() {
   const [voiceNotice, setVoiceNotice] = useState("");
   const [clock, setClock] = useState(new Date());
   const mic = useRef<Microphone | undefined>(undefined);
-  const playback = useRef<HTMLAudioElement | undefined>(undefined);
-  const playContext = useRef<AudioContext | undefined>(undefined);
-  const audioUrl = useRef("");
-  const playbackMeter = useRef<AnalyserNode | undefined>(undefined);
+  const playback = useRef<Playback | undefined>(undefined);
   const playGeneration = useRef(0);
   const active = useRef(true);
   const end = useRef<HTMLDivElement>(null);
@@ -81,6 +81,8 @@ export default function App() {
     timeout,
     data,
     busy,
+    generating,
+    processing,
     speed,
     volume,
     voice,
@@ -93,6 +95,8 @@ export default function App() {
     timeout,
     data,
     busy,
+    generating,
+    processing,
     speed,
     volume,
     voice,
@@ -103,24 +107,35 @@ export default function App() {
   const showError = useCallback((message: string) => {
     if (active.current) setError(message);
   }, []);
+  const getPlayback = useCallback(() => {
+    playback.current ??= new Playback({
+      started: (meter) => {
+        if (!active.current) return;
+        mic.current?.reset();
+        setSpeaking(true); setBlocked(false); setAnalyser(meter);
+      },
+      stopped: () => {
+        if (!active.current) return;
+        setSpeaking(false); setBlocked(false);
+        mic.current?.reset(); setAnalyser(mic.current?.analyser);
+      },
+      blocked: () => { if (active.current) setBlocked(true); },
+      ended: () => { deadline.current = Date.now() + live.current.timeout * 1000; },
+    });
+    return playback.current;
+  }, []);
   const stopSpeech = useCallback(() => {
     playGeneration.current++;
-    playback.current?.pause();
-    playback.current = undefined;
-    void playContext.current?.close();
-    playContext.current = undefined;
-    if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
-    audioUrl.current = "";
-    setSpeaking(false);
-    setBlocked(false);
-    mic.current?.reset();
-    setAnalyser(mic.current?.analyser);
+    playback.current?.stop();
+    setGenerating(false);
+    setSpeaking(false); setBlocked(false);
+    mic.current?.reset(); setAnalyser(mic.current?.analyser);
   }, []);
   const disableMic = useCallback(() => {
     mic.current?.stop();
     mic.current = undefined;
     setMicOn(false);
-    setAnalyser(undefined);
+    if (!playback.current?.playing) setAnalyser(undefined);
     setSleep(false);
   }, []);
   const say = useCallback(
@@ -128,6 +143,7 @@ export default function App() {
       if (live.current.muted || !answer) return;
       stopSpeech();
       const generation = playGeneration.current;
+      setGenerating(true);
       try {
         const preview =
           answer.length > 600 ? answer.slice(0, 597) + "…" : answer;
@@ -147,44 +163,17 @@ export default function App() {
           live.current.muted
         )
           return;
-        audioUrl.current = URL.createObjectURL(blob);
-        const audio = new Audio(audioUrl.current);
-        audio.volume = live.current.volume;
-        playback.current = audio;
-        const ctx = new AudioContext();
-        playContext.current = ctx;
-        const source = ctx.createMediaElementSource(audio);
-        const meter = ctx.createAnalyser();
-        playbackMeter.current = meter;
-        meter.fftSize = 256;
-        source.connect(meter);
-        meter.connect(ctx.destination);
-        audio.onended = () => {
-          stopSpeech();
-          deadline.current = Date.now() + live.current.timeout * 1000;
-        };
-        audio.onerror = () => {
-          stopSpeech();
-          showError(
-            "Audio playback failed. The response is available in the conversation.",
-          );
-        };
-        await ctx.resume();
-        try {
-          await audio.play();
-          mic.current?.reset();
-          setSpeaking(true);
-          setAnalyser(meter);
-        } catch {
-          setBlocked(true);
-        }
+        await getPlayback().load(blob);
       } catch (e) {
+        if (!active.current || generation !== playGeneration.current) return;
         showError(
           `Voice unavailable: ${e instanceof Error ? e.message : "local voice service failed"}`,
         );
+      } finally {
+        if (active.current && generation === playGeneration.current) setGenerating(false);
       }
     },
-    [showError, stopSpeech],
+    [getPlayback, showError, stopSpeech],
   );
   const execute = useCallback(
     async (
@@ -193,6 +182,7 @@ export default function App() {
       action?: "confirm" | "cancel",
       id?: string,
     ) => {
+      if (source === "typed") getPlayback().arm();
       if (commandFlight.current) return;
       commandFlight.current = true;
       setBusy(true);
@@ -221,19 +211,26 @@ export default function App() {
         if (active.current) setBusy(false);
       }
     },
-    [say, showError, stopSpeech],
+    [getPlayback, say, showError, stopSpeech],
   );
   const onAudio = useCallback(
     async (blob: Blob) => {
-      const wasPlaying = Boolean(playback.current && !playback.current.paused);
+      const wasOccupied = Boolean(
+        commandFlight.current || live.current.busy || live.current.generating || playback.current?.playing,
+      );
+      const speechGeneration = playGeneration.current;
       const captureMode = live.current.mode;
       const pendingId = live.current.data?.pending_actions?.[0]?.id;
-      const result = await transcribe(blob);
+      const recognitionMode = wasOccupied ? "interrupt" : pendingId ? "confirmation"
+        : captureMode === "wake" ? "wake" : "command";
+      setProcessing(true);
+      try {
+      const result = await transcribe(blob, recognitionMode);
       if (!active.current || !mic.current) return;
       const command = classifySpeech(
         result.text,
         captureMode,
-        wasPlaying || Boolean(playback.current && !playback.current.paused),
+        wasOccupied || commandFlight.current || live.current.busy || live.current.generating || Boolean(playback.current?.playing) || speechGeneration !== playGeneration.current,
         pendingId,
       );
       if (command.type === "ignore") return;
@@ -259,23 +256,30 @@ export default function App() {
       setMode("conversation");
       deadline.current = Date.now() + live.current.timeout * 1000;
       if (command.text) await execute(command.text, "offline_speech");
+      else await execute("hello", "offline_speech");
       if (captureMode === "push") disableMic();
+      } finally { if (active.current) setProcessing(false); }
     },
     [execute, stopSpeech, disableMic],
   );
   async function enableMic(choice: CaptureMode) {
+    getPlayback().arm();
     setConsent(false);
     disableMic();
     setError("");
     setMode(choice);
     setSleep(false);
-    const device = new Microphone(onAudio, showError);
+    const device = new Microphone(onAudio, showError, () => {
+      if (mic.current !== device) return;
+      mic.current = undefined; setMicOn(false); setSleep(false);
+      if (!playback.current?.playing) setAnalyser(undefined);
+    });
     mic.current = device;
     try {
       await device.start();
       if (mic.current !== device) return;
       setMicOn(true);
-      setAnalyser(device.analyser);
+      if (!playback.current?.playing) setAnalyser(device.analyser);
       deadline.current = Date.now() + live.current.timeout * 1000;
     } catch (e) {
       mic.current = undefined;
@@ -307,6 +311,8 @@ export default function App() {
         live.current.mode === "conversation" &&
         !live.current.speaking &&
         !live.current.busy &&
+        !live.current.generating &&
+        !live.current.processing &&
         Date.now() > deadline.current
       ) {
         setMode("wake");
@@ -319,9 +325,8 @@ export default function App() {
       clearInterval(tick);
       mic.current?.stop();
       mic.current = undefined;
-      playback.current?.pause();
-      void playContext.current?.close();
-      if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
+      playback.current?.dispose();
+      playback.current = undefined;
     };
   }, [showError]);
   useEffect(() => {
@@ -333,8 +338,8 @@ export default function App() {
     });
   }, [data?.messages.length, busy]);
   useEffect(() => {
-    if (playback.current) playback.current.volume = volume;
-  }, [volume]);
+    getPlayback().setVolume(volume);
+  }, [getPlayback, volume]);
   useEffect(() => {
     if (!settings && !consent) return;
     const previous = dialogReturnFocus.current;
@@ -368,7 +373,7 @@ export default function App() {
   }, [settings, consent]);
   const state: CoreState = error
     ? "error"
-    : busy
+    : busy || generating || processing
       ? "thinking"
       : speaking
         ? "speaking"
@@ -645,7 +650,7 @@ export default function App() {
                 {String(data?.messages.length || 0).padStart(2, "0")}
               </span>
             </div>
-            <div className="messages" aria-live="polite" aria-busy={busy}>
+            <div className="messages" aria-live="polite" aria-busy={busy || generating || processing}>
               {!data?.messages.length && (
                 <div className="empty-conversation">
                   <div className="small-orb" />
@@ -680,9 +685,9 @@ export default function App() {
                   <p>{m.text}</p>
                 </article>
               ))}
-              {busy && (
+              {(busy || generating || processing) && (
                 <div className="working-message">
-                  <span /> Processing locally…
+                  <span /> {generating ? "Generating voice…" : "Processing locally…"}
                 </div>
               )}
               <div ref={end} />
@@ -766,20 +771,9 @@ export default function App() {
             Your browser needs a gesture to play the response.
             <button
               onClick={() => {
-                void playContext.current?.resume();
-                void playback.current
-                  ?.play()
-                  .then(() => {
-                    setSpeaking(true);
-                    setBlocked(false);
-                    setAnalyser(playbackMeter.current);
-                    mic.current?.reset();
-                  })
-                  .catch(() =>
-                    showError(
-                      "Playback was blocked. Check your browser audio settings.",
-                    ),
-                  );
+                const player = getPlayback();
+                player.arm();
+                void player.play().catch(() => showError("Playback failed. Check your browser audio settings."));
               }}
             >
               Play response <Volume2 size={15} />

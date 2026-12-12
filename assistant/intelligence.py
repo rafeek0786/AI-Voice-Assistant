@@ -37,12 +37,16 @@ def calculate(expression):
     try:return visit(tree.body)
     except (ValueError,OverflowError,ZeroDivisionError) as e:raise VoiceError('Calculation exceeds safe bounds or divides by zero.') from e
 
-def llm_status():
+def ollama_status():
     model=os.environ.get('JARVIS_OLLAMA_MODEL','').strip()
     return dict(enabled=bool(model),model=model or None,endpoint='http://127.0.0.1:11434',detail='Optional installed local model; answers only, no actions.')
 
+def llm_status():
+    from . import local_llm
+    return local_llm.status()
+
 def ollama_answer(text,history,system):
-    model=llm_status()['model']
+    model=ollama_status()['model']
     if not model:return None,'Local language model is not enabled.'
     if not system.get('available') or (system.get('memory_available_gb') or 0)<4:return None,'Local model skipped: at least 4 GB of verified available RAM is required.'
     conn=http.client.HTTPConnection('127.0.0.1',11434,timeout=2)
@@ -62,7 +66,9 @@ def ollama_answer(text,history,system):
 
 def answer(text,history=(),system=None):
     basic=respond(text);c=text.strip().lower().rstrip('?.!')
-    if c in ('who are you','what are you'):return dict(text='I am JARVIS, a local Windows assistant with deterministic commands, an offline educational FAQ, PocketSphinx recognition and optional local Ollama answers. System actions require separate confirmation.',intent='identity')
+    if c in ('hello','hi','hey'):return dict(text='Hello! What would you like to talk about?',intent='greeting')
+    if c in ('how are you','how are you doing'):return dict(text='I am here and ready to chat. How are you?',intent='greeting')
+    if c in ('who are you','what are you'):return dict(text='I am JARVIS, a local Windows assistant with deterministic commands, a verified local Qwen language model when installed, authored offline notes and PocketSphinx recognition. System actions require separate confirmation.',intent='identity')
     m=re.fullmatch(r'(?:calculate|compute|what is)\s+([0-9eE. +*/()%\-]+)',c)
     if m:return dict(text=f'{m[1]} = {calculate(m[1]):g}',intent='calculation')
     if c in ('system status','system information','cpu usage','memory usage','battery status','how much battery is remaining','how much battery do i have','how much ram do i have','how much memory is available','storage status','disk space','how much storage is available'):
@@ -71,10 +77,17 @@ def answer(text,history=(),system=None):
         if s.get('disk_free_gb') is not None:reply+=f" Home volume {s['disk_source']}: {s['disk_free_gb']} GiB free of {s['disk_total_gb']} GiB."
         reply+=f" Source: actual local host. Observed {s['observed_at']}."
         return dict(text=reply,intent='system')
+    if basic.confirmation_required:return dict(text='This action syntax is not supported by the guarded action planner. Nothing executed.',intent='unsupported')
+    if basic.intent not in ('unsupported','offline_faq'):return dict(text=basic.text,intent=basic.intent)
+    from . import local_llm
+    result,reason=local_llm.answer(text,history,system)
+    if result:return dict(text=result,intent='local_llm')
+    if basic.intent=='offline_faq':return dict(text=basic.text+' Source: authored offline educational notes.',intent='offline_faq')
     from .knowledge import answer as educational_answer
     educational=educational_answer(text,history)
-    if educational and basic.intent=='unsupported':return educational
-    if basic.confirmation_required:return dict(text='This action syntax is not supported by the guarded action planner. Nothing executed.',intent='unsupported')
-    if basic.intent!='unsupported':return dict(text=basic.text,intent=basic.intent)
-    result,reason=ollama_answer(text,history,system or telemetry())
-    return dict(text=result or basic.text+' '+reason,intent='local_llm' if result else 'unsupported')
+    if educational:return educational
+    # Preserve the optional legacy adapter only when explicitly configured.
+    if os.environ.get('JARVIS_OLLAMA_MODEL','').strip():
+        result,reason=ollama_answer(text,history,system or telemetry())
+        if result:return dict(text=result,intent='local_llm')
+    return dict(text=basic.text+' '+reason,intent='unsupported')

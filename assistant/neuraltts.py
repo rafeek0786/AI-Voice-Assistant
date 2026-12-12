@@ -10,9 +10,19 @@ from .commands import VoiceError
 from .storage import private_home
 VOICES={'bm_george':'George · British male','bm_lewis':'Lewis · British male','system':'Installed Windows voice (fallback)'}
 ASSETS={'kokoro-v1.0.int8.onnx':(114119327,'ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c'),'voices-v1.0.bin':(28214398,'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d')}
+FAST_ASSET=('kokoro-v1.0.onnx',325505369,'beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a')
+
 def model_directory():return private_home()/'models'
+
+def selected_model(directory):
+ fast=Path(directory)/FAST_ASSET[0]
+ return fast if fast.is_file() else Path(directory)/'kokoro-v1.0.int8.onnx'
 def verify_models(directory):
- for name,(size,digest) in ASSETS.items():
+ assets=dict(ASSETS)
+ if (Path(directory)/FAST_ASSET[0]).exists():
+  assets.pop('kokoro-v1.0.int8.onnx',None)
+  assets[FAST_ASSET[0]]=FAST_ASSET[1:]
+ for name,(size,digest) in assets.items():
   path=directory/name
   if not path.is_file() or path.stat().st_size!=size:raise VoiceError('Pinned British voice assets unavailable. Run scripts/setup_voice.py in a normal local terminal.')
   h=hashlib.sha256()
@@ -24,6 +34,10 @@ def status():
  result={**pool_status(),'engine':'Kokoro ONNX int8 CPU','voices':VOICES,'default':'bm_george','ready':False,'fallback':'system','license':'Apache-2.0 model; MIT wrapper','actor_voice':False}
  try:
   d=model_directory();result['ready']=all((d/n).is_file() and (d/n).stat().st_size==s for n,(s,_) in ASSETS.items())
+  fast=d/FAST_ASSET[0]
+  if fast.exists():
+   result['ready']=result['ready'] and fast.is_file() and fast.stat().st_size==FAST_ASSET[1]
+   result['engine']='Kokoro ONNX fp32 CPU'
   result['detail']='Assets present; SHA-256 is verified before every synthesis.' if result['ready'] else 'Run scripts/setup_voice.py once for offline British speech.'
  except (OSError,RuntimeError,subprocess.SubprocessError):result['detail']='Private speech storage cannot be verified. Use the supported setup in a normal local terminal.'
  return result
@@ -36,10 +50,13 @@ def synthesize(text,voice='bm_george',speed=1.0):
  try:
   directory=model_directory();verify_models(directory)
   import psutil
+  if psutil.virtual_memory().available<750*1024**2:
+   from .local_llm import release_if_idle
+   release_if_idle()
   if psutil.virtual_memory().available<750*1024**2:raise VoiceError('Insufficient available RAM for neural speech. Select the installed system fallback voice.')
   from .commands import FAQ
-  common=text in set(FAQ.values())|{'At your service, sir.','How may I assist you today?','Ready.'}
-  key=(text,voice,speed)
+  common=text in set(FAQ.values())|{'At your service, sir.','How may I assist you today?','Ready.','Hello! What would you like to talk about?','I am here and ready to chat. How are you?'}
+  key=(text,voice,speed,selected_model(directory).name)
   if common:
    with _CACHE_LOCK:
     for expired in [k for k,v in _CACHE.items() if time.monotonic()-v[0]>90]:_CACHE.pop(expired,None)
