@@ -13,6 +13,17 @@
 
 ![Actual cosmic-magenta workspace](docs/screenshots/premium-idle-desktop.png)
 
+## Quick Start — Windows
+
+> **Machine-specific:** These commands use Mohammed Rafeek’s existing Windows project folder and private Python environment. Other users should follow the general installation instructions below.
+
+```powershell
+Set-Location -LiteralPath "$env:USERPROFILE\OneDrive\Desktop\projects\AI-Voice-Assistant"
+& "$env:USERPROFILE\Documents\PortfolioRebuild-Private\envs\AI-Voice-Assistant\Scripts\python.exe" scripts/start.py
+```
+
+Open **http://127.0.0.1:8605** in your browser. Stop the application with **Ctrl+C** in the same PowerShell terminal. Do not start a duplicate instance on the same port.
+
 ## What works
 
 - **Local answers:** actual time/date, measured CPU/RAM/battery/home-volume storage, timestamps, bounded arithmetic and labelled authored educational notes. SQL/Python explanations and limited topic follow-ups work without an LLM.
