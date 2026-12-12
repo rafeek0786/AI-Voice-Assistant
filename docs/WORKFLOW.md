@@ -1,3 +1,11 @@
+# Premium demonstration workflow
+
+Start the production UI on loopback8605 after setup/build/voice-assets verification. Begin muted for a non-audio demonstration. Ask a labelled educational question, a numerical calculation and an actual system-status question. Prepare a power request and **cancel it**, demonstrating that text alone cannot execute anything. Inspect settings, explicit microphone consent, history export and narrow reflow. Physical microphone/audio/Windows-action acceptance is a separate consenting local test; do not claim a typed demonstration verifies it.
+
+For hands-free local testing, enable microphone consent in the normal browser, use headphones, then say Hey JARVIS and a harmless time question. Test sleep and stop listening, confirming the browser's microphone indicator turns off. Do not test shutdown/restart on an active work session. Optional Ollama is disabled unless separately configured with sufficient resources.
+
+## Preserved legacy workflow
+
 # Demonstration workflow
 
 1. Start loopback app; microphone is idle.

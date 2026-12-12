@@ -20,8 +20,11 @@ parser=argparse.ArgumentParser();parser.add_argument('--dev',action='store_true'
 environment=root/'envs/AI-Voice-Assistant'
 if not environment.exists():venv.EnvBuilder(with_pip=True).create(environment)
 python=environment/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-requirements=PROJECT/('requirements-dev.txt' if args.dev else 'requirements.txt')
+requirements=PROJECT/('requirements-dev.txt' if args.dev else 'requirements-api.txt')
 subprocess.run([str(python),'-m','pip','install','-r',str(requirements),'-c',str(PROJECT/'requirements-lock.txt'),'--cache-dir',str(root/'package-cache')],check=True)
-print('Setup complete. Run:')
-print(str(python)+' -m streamlit run '+str(PROJECT/'app.py')+' --server.address 127.0.0.1')
+subprocess.run(['npm.cmd' if os.name=='nt' else 'npm','ci'],cwd=PROJECT/'frontend',check=True)
+subprocess.run(['npm.cmd' if os.name=='nt' else 'npm','run','build'],cwd=PROJECT/'frontend',check=True)
+print('Setup complete. Optional offline British voice assets: '+str(python)+' '+str(PROJECT/'scripts/setup_voice.py'))
+print('Run:')
+print(str(python)+' '+str(PROJECT/'scripts/start.py'))
 

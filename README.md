@@ -1,61 +1,92 @@
-# AI Voice Assistant · Echo Desk
+<p align="center"><img src="docs/banner.svg" alt="JARVIS · local intelligence and explicit control" width="100%" /></p>
 
-**Offline speech commands, straightforward answers and explicit action control.** Python, PocketSphinx, SpeechRecognition, pyttsx3 and Streamlit. Free local tools, CPU only.
+# JARVIS · Personal Intelligence
 
-> Rebuilt portfolio edition. Speech recognition uses an actual offline acoustic/language model. Responses use explicit intent rules and a small offline FAQ—not a general-purpose LLM. Unknown requests are identified rather than answered with invented facts.
+[![Functional checks](https://github.com/rafeek0786/AI-Voice-Assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/rafeek0786/AI-Voice-Assistant/actions/workflows/tests.yml)
+![React](https://img.shields.io/badge/React-19-DB2777?logo=react&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11-6366F1?logo=python&logoColor=white)
+[![MIT source](https://img.shields.io/badge/Source-MIT-F472B6)](LICENSE)
 
-![Actual application with a typed offline question](docs/screenshots/assistant-desktop.png)
+**A local Windows assistant with offline British speech, a cinematic audio-reactive interface and explicitly confirmed system control.** Custom React/TypeScript, FastAPI, PocketSphinx, Kokoro ONNX and restricted Windows APIs. CPU only; no paid key, cloud speech or background service required.
 
-## Features
+> Genuine offline speech generation and recognition are verified. Physical microphone, audible playback, actual Windows action effects and real Ollama inference remain unverified. Optional language-model answers are separate from deterministic actions. See [actual verification](docs/VERIFICATION.md).
 
-- Browser microphone recording or WAV upload, English offline transcription and transcript review.
-- Local text-to-speech using installed system voices, playable generated WAV response.
-- Actual server time/date and a small clearly documented offline knowledge set.
-- Only Calculator and Notepad launch requests; separate confirmation before any launch.
-- Fixed HTTPS Google search with encoded query, separate confirmation and disclosure of external submission.
-- No arbitrary shell commands, background listening, file deletion, account changes or remote execution.
-- Source/time-labelled session history, CSV/JSON export and accessible typed fallback.
-- Silence, truncation, format/duration, unavailable-model/voice and microphone-permission handling. No fake transcript/audio fallback.
+![Actual cosmic-magenta workspace](docs/screenshots/premium-idle-desktop.png)
+
+## What works
+
+- **Local answers:** actual time/date, measured CPU/RAM/battery/home-volume storage, timestamps, bounded arithmetic and labelled authored educational notes. SQL/Python explanations and limited topic follow-ups work without an LLM.
+- **Optional broader conversation:** fixed-loopback Ollama adapter with short context, bounded output, resource gate and honest unavailable fallback. LLM text cannot invoke Windows actions.
+- **British neural speech:** George/Lewis, pinned public int8 Kokoro assets, unchanged voice quality, background model preload, warm inference, explicit system fallback, playback volume/mute/stop and speed 0.75–1.30 for neural voices.
+- **Hands-free routes:** consented local PCM capture, offline STT, “Hey JARVIS”, timed follow-ups, push-to-talk, sleep and stop-listening. During playback, only an exact stop phrase may interrupt; no speech-triggered system action occurs from playback recognition.
+- **Cinematic core:** original concentric rings, particles and radar; waveform/frequency changes use actual microphone or playback analyser samples. Processing/speaking indicators reflect actual state, not random data. Reduced-motion support and bounded redraw rate.
+- **Guarded Windows control:** installed-app discovery, fixed-site browser searches, supported foreground input/media/volume controls, session timers and separately confirmed power requests. No arbitrary shell, file deletion or unrestricted app path.
+- **Control and privacy:** session-bound expiring single-use confirmations, new-input invalidation, emergency audio stop, clear errors, bounded RAM history, CSV/JSON export, keyboard access and responsive layout.
 
 ## Windows setup
 
-Python3.11 (tested), terminal in this folder:
+Python 3.11 and Node.js 22.12+ with npm. Use a normal terminal in this source folder:
 
 ```powershell
 py -3.11 scripts/install.py --dev
-& "$env:USERPROFILE/Documents/PortfolioRebuild-Private/envs/AI-Voice-Assistant/Scripts/python.exe" -m streamlit run app.py --server.address 127.0.0.1 --server.port 8505
+& "$env:USERPROFILE/Documents/PortfolioRebuild-Private/envs/AI-Voice-Assistant/Scripts/python.exe" scripts/setup_voice.py
+& "$env:USERPROFILE/Documents/PortfolioRebuild-Private/envs/AI-Voice-Assistant/Scripts/python.exe" scripts/start.py
 ```
 
-The environment and owned temporary speech files remain outside OneDrive/GitHub. Optional override before setup and every run: `$env:PORTFOLIO_PRIVATE_ROOT = Join-Path $env:LOCALAPPDATA 'PortfolioRebuild-Private'`. Private directory ACL is verified before temporary speech output; unexpected grants fail closed. Do not bypass a storage error. Installer constraints: `requirements-lock.txt`.
+Open **http://127.0.0.1:8605**. Stop **Ctrl+C**. Setup builds the frontend; the backend serves the complete UI/API on loopback with proxy-header trust disabled. No startup registration, administrator elevation or LAN listener is installed.
 
-Typed/time/FAQ functions need no cloud API. PocketSphinx English model is supplied by the installed packages; no paid key or remote speech service. Text-to-speech requires an installed working local voice (Windows SAPI through pyttsx3). Microphone permission/hardware/browser support are checked by the browser. **Ctrl+C** stops the local server; no background service or LAN listener.
+The existing strict private-storage bootstrap is preserved. Environments and voice assets remain outside OneDrive and GitHub. Optional override before installation and every run: `$env:PORTFOLIO_PRIVATE_ROOT = Join-Path $env:LOCALAPPDATA 'PortfolioRebuild-Private'`. Do not bypass an ACL error. A restricted tool session may be unable to read Windows ACLs through its child process; run setup/verification in your normal PowerShell instead of weakening the guard.
 
-## Try it
+Models download once: approximately 142MB combined, verified by pinned sizes/SHA-256. Interrupted downloads are preserved. See [safe recovery procedure](docs/VOICE_AND_AI.md). Typed functions work without installed voice assets. Neural speech requires at least 750MiB verified available RAM and a working CPU runtime.
 
-1. Type **what time is it** or **what is machine learning**, then Process reviewed command. Source is explicitly Typed input.
-2. Voice input: confirm consent, record or upload16-bit PCM WAV (8–48kHz, mono/stereo,0.2–15seconds, ≤5MB). Transcribe offline.
-3. Read the actual transcript. Switch to Assistant desk, edit if needed and Process reviewed command. Transcribing alone executes nothing.
-4. Try **open calculator**. Read the prepared action and separately confirm if intended. No command arguments/files can be supplied. Acceptance by Windows does not prove a window became visible.
-5. Try **search for Python tutorials**. Confirm only if you want to send that query to Google in your browser. External search results are not offline answers.
-6. Generate local spoken response, then play the actual returned WAV. If voice/storage is unavailable, the app reports that and does not substitute audio.
-7. Inspect/export local history. Review it before sharing; it can contain your commands. No raw audio in exports.
+## Try the complete workflow
 
-## Data and authority
+1. Type **What is machine learning?**, **What is SQL?**, then **Give me an example**. Authored notes are labelled; examples do not execute code or database queries.
+2. Ask **How much battery is remaining?**. The answer uses actual host data; unavailable values are explicit.
+3. Open Voice & privacy, select George/Lewis, set volume and enable the microphone only after reading consent. Headphones are recommended. Say **Hey JARVIS, what time is it?**. Follow-up questions work within the chosen conversation window.
+4. Say **Go to sleep** for wake-only monitoring, **Stop listening** to release the microphone, or **Stop JARVIS** during playback. Recognition latency and noise can affect these routes; visible Stop controls and typed input remain available.
+5. Ask **Open Visual Studio Code**. Only a recognized installed path is eligible. Review the pending action and separately say **confirm** or click Confirm. Acceptance by Windows is reported honestly, not as independently verified window visibility.
+6. Ask **Open YouTube and search for Python tutorials**. Confirm only if you want the query sent externally. Search results are external; the app does not invent retrieved facts.
+7. **Type good morning** prepares literal Unicode typing only into foreground Notepad/VS Code. Confirm separately; no Enter is sent. A focus change blocks input. Do not use it for passwords/secrets.
+8. **Set a timer for 5 minutes** creates a session-only timer after confirmation. Keep this application active; no system reminder after shutdown is promised.
+9. **Restart my laptop** prepares a protected action. Cancel during demonstrations. Real restart/shutdown/lock were not executed in tests; confirmation is mandatory and unsaved apps are not force-closed.
+10. Export session history only after reviewing its contents. It may contain private command text; no raw audio is exported.
 
-History retains at most100session entries in memory, not a persistent database. The latest recorded clip/transcript/response audio remains in session memory until replaced/session closed. Temporary TTS WAV files are privately owned, bounded, read into memory and removed. Response text passes to the fixed20second worker on standard input, never process arguments. No password/token prompts or cloud speech fallback.
+## Practical limits
 
-System application paths come from Windows' system-directory API and a two-item allowlist. Requests with negations, extra command arguments or compound shell syntax are unsupported; no shell interpretation occurs. A new/invalid command or new transcription attempt cancels previously prepared authority. Speech is not authentication.
+This is a local personal assistant, not speech authentication or a remotely accessible Windows controller. All system actions require a separate action-specific confirmation. Only owned launched windows can receive a non-forced close request; apps handing off to existing processes may not be closable. Browser input and literal typing depend on foreground ownership and Windows permissions. Arbitrary files/folders, brightness control and screenshots are not exposed as fake controls.
 
-## Tests
+The wake phrase uses bounded local utterance recognition, not a specialized low-power keyword model. English PocketSphinx can misrecognize speech; headphones and transcript review are important. Capture clips are at most ten seconds in the UI; uploaded WAV supports 0.2–15 seconds. No audio recording is stored by the premium interface. History retains at most 100 messages; session expiry is 30 idle minutes, maximum four sessions. Long answers keep full text and label the first-600-character audio preview.
+
+Measured British voice: initial fixed-phrase cold call 15.03s; warm-worker run cold 12.541s / warm 9.376s, 418.57MiB sampled peak. These are separate observed runs, not a universal latency/quality guarantee. It is not real-time streaming. The warm child releases memory after 90 idle seconds; only public common replies use a bounded RAM audio cache. [Measurement details and licenses](docs/VOICE_AND_AI.md).
+
+## Optional local language model
+
+No Ollama/model was installed or changed during this upgrade. The adapter is disabled by default, accepts only the fixed 127.0.0.1:11434 service and requires 4GiB verified available RAM. This host had 1.64GiB available at preflight, so real LLM inference was not attempted. A later small-model candidate is Qwen2.5 0.5B Q4_K_M, approximately 398MB download; runtime memory is larger. If separately installed with adequate memory, set `$env:JARVIS_OLLAMA_MODEL = 'qwen2.5:0.5b'` before starting. Do not alter INFRIX AI or another application's configuration. Unknown questions remain honestly unsupported when no model is available. [AI boundaries](docs/VOICE_AND_AI.md).
+
+## Tests and implementation
 
 ```powershell
 python -m pytest -q
+npm --prefix frontend ci
+npm --prefix frontend test -- --run
+npm --prefix frontend run build
+# Optional production browser audit after installing a Playwright Chromium:
+python scripts/check_premium.py
+# Fixed-phrase real offline voice/STT check, no microphone or Windows actions:
+python scripts/verify_voice.py
 ```
 
-Use the isolated environment's Python. Direct dependencies: `python -m pip install -r requirements-dev.txt -c requirements-lock.txt`. Optional browser checks: `npm install`, `npx playwright install chromium`, `python scripts/check_browser.py`.
+Use this project's isolated environment. `requirements-lock.txt` and `frontend/package-lock.json` record the tested versions. Browser checks own and close their test server; do not run them against a duplicate existing service. The legacy Streamlit application is retained at `python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8505` with its original core untouched.
 
-[Actual results and limits](docs/VERIFICATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Workflow](docs/WORKFLOW.md) · [Data/model card](docs/DATA_CARD.md) · [Interview preparation](docs/INTERVIEW_PREP.md) · [Notices](THIRD_PARTY_NOTICES.md)
+[API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Voice and AI](docs/VOICE_AND_AI.md) · [Verification](docs/VERIFICATION.md) · [Workflow](docs/WORKFLOW.md) · [Notices](THIRD_PARTY_NOTICES.md)
 
-Real microphone recognition quality, audible playback and actual OS/browser launches require a consenting local operator; controlled adapter tests are not claimed as physical-device success. Accents/noise can be misrecognized. No general knowledge, medical/legal advice, speaker authentication, conversational LLM or unrestricted automation capability.
+### Actual interface gallery
 
-MIT source; dependencies/model notices retain their licenses. No personal voice recording or trained private model is bundled.
+| Conversation and actual telemetry | Explicit confirmation |
+|---|---|
+| ![Actual conversation](docs/screenshots/premium-conversation-desktop.png) | ![Unexecuted power preview](docs/screenshots/premium-confirmation-desktop.png) |
+
+[Voice settings](docs/screenshots/premium-settings-desktop.png) · [Narrow screen](docs/screenshots/premium-mobile.png)
+
+MIT application source. Third-party engines, packages and model weights retain their own licenses. No private recordings, conversations, credentials, model binaries or movie audio are included.

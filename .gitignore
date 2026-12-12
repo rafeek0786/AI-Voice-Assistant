@@ -35,3 +35,10 @@ node_modules/
 test-results/
 playwright-report/
 
+
+frontend/dist/
+*.tsbuildinfo
+*.onnx
+*.bin
+*.download
+*.incomplete-*

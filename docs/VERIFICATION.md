@@ -1,3 +1,48 @@
+# Premium JARVIS verification — 12 December 2026
+
+## Executed local regression
+
+- Complete Python suite: **117 passed, 3 warnings, 0 failures/skips in 22.00 seconds**. Includes preserved legacy tests; boundary/CSRF/expiry/session isolation; confirmation replay, cancellation and new-input invalidation; combined website/search grammar; negation; restricted foreground typing/owned-window close; arithmetic limits; telemetry unavailable states; optional-model disabled/resource/failure cases; context notes; raw audio protocol; warm-worker reuse/idle/deadline/failure cleanup; download preservation/integrity/concurrency; public-only audio cache.
+- Warnings are upstream Starlette/httpx deprecation and Python3.13 deprecation notices for `aifc`/`audioop` in SpeechRecognition. Tested Python is3.11. No warning was hidden or used to skip assertions.
+- Frontend: **9 passed in 12.27 seconds**. TypeScript and production build passed, **4.11 seconds**, JavaScript257.34kB / gzip81.62kB. Includes real slider accessible-name/focus regression, PCM encoder, wake/follow-up/stop-only routing and CSRF/error contracts.
+- Production browser audit **passed**: actual API and static build; initial empty history/no invented activity; authored FAQ/math/actual timestamped host telemetry; power request preparation then cancellation only; negated power request; labelled settings ranges, Escape/focus restoration; consent declined without accessing microphone; actual history JSON;390×844 and720×450 no horizontal overflow; skip-to-input; zero page errors. No `/api/action/confirm`, microphone transcription or speech generation was sent during this browser audit.
+- Five actual screenshots captured; desktop and narrow views visually inspected. Their waveform is silent when no audio analyser exists, rather than fabricated activity.
+- `pip check` passed after dependency installation. Test/build versions are pinned in the saved lockfiles. No clean-machine installation claim.
+- Original `assistant/commands.py`, `audio.py`, `storage.py`, `tts_worker.py` and legacy `app.py` remain byte-identical to the baseline. No INFRIX, Recipe, credentials or databases were changed.
+
+## Real offline speech, consenting normal-terminal run
+
+Operator-reported supported-script results with unchanged private ACL checks: Kokoro int8 CPU, British male `bm_george`, fixed “What time is it?”, speed1.0. Initial cold15.03s,1.503s/24kHz audio,273.83MiB sampled peak. After engine reuse: cold12.541s, warm9.376s,1.493s audio,418.57MiB sampled parent/child peak. Actual PocketSphinx transcript in both: `what time is it`. These were operator-executed measurements, not independently re-executed in the restricted tool session. Separate runs do not establish a universal performance guarantee. Synthesis remains slower than audio duration. Same pinned model/voice, no quality downgrade or prerecorded replacement.
+
+Both installed public assets were independently read and SHA-256 matched: model114119327bytes (`ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c`), voices28214398bytes (`bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d`). No `.download` remained, so no repair/overwrite/deletion was performed. Setup now has a single-writer lock and fixture-tested explicit incomplete-copy preservation/recovery.
+
+## Visual and browser findings corrected
+
+- API source labels/timestamps made explicit; CPU uses a measured0.1second interval rather than an invalid first/per-thread nonblocking zero.
+- Speed/volume outputs initially captured implicit label association. Explicit label/input IDs now pass unit and browser assertions.
+-390px canvas extended12px horizontally; mobile canvas now fits its stage while desktop proportions stay unchanged. No blanket overflow hiding.
+- Browser bootstrap harness initially created a second cookie session through an early direct state request. It now waits for the actual application's first authenticated bootstrap response; security assertions were preserved.
+- Full-page narrow capture scrolls to the top before capture, avoiding fixed-element stitching artifacts. Keyboard skip-link behavior is checked separately.
+
+## Sampled contrast
+
+body 17.55:1, secondary 7.75:1, pink 7.27:1, button 7.27:1, fine secondary 5.28:1. Normal text minimum4.5:1 passed for these sampled actual CSS pairs. This is not a comprehensive WCAG certification. Reduced motion, keyboard focus, dialog Escape and responsive reflow were also checked.
+
+## Remaining limitations
+
+- **Unverified physical effects:** microphone/wake recognition in a real acoustic environment, audible speaker playback, actual Windows application/window/input/media/power effects. Those adapter tests are controlled fixtures; no shutdown/restart/lock was executed.
+- **Actual general LLM inference not tested.** Optional fixed-loopback Ollama is disabled, not installed/configured, and preflight available RAM1.64GiB did not meet4GiB gate. Broader generated questions remain honestly unsupported. Offline notes/math/system functions are real, but are not a general model.
+- No dedicated low-power keyword model, guaranteed real-time interruption, sentence-level streaming, background service/startup integration, remote access, brightness control, arbitrary files or screenshot API. No fake buttons are supplied for these.
+- Windows native fallback uses existing fixed rate; neural speed control is disabled when fallback selected. Model assets/private state remain outside GitHub/OneDrive. A real microphone/action verification requires a consenting local operator with the normal runtime.
+
+## Actual screenshots
+
+[Idle](screenshots/premium-idle-desktop.png) · [Conversation](screenshots/premium-conversation-desktop.png) · [Cancelled protected-action preview](screenshots/premium-confirmation-desktop.png) · [Settings](screenshots/premium-settings-desktop.png) · [Mobile](screenshots/premium-mobile.png)
+
+---
+
+## Preserved legacy evidence
+
 # Executed verification
 
 11 December2026. Windows, Python3.11.9, PocketSphinx5.1.1, SpeechRecognition3.18.0, pyttsx3 2.99. Separate local environment, exact dependencies in `requirements-lock.txt`.
